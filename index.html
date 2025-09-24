@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Freudian Mind Quiz</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #f7f7f7;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      background-color: #4a90e2;
+      color: white;
+      width: 100%;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+    }
+    #settings, #quiz, #result {
+      width: 90%;
+      max-width: 700px;
+      margin-top: 20px;
+      padding: 20px;
+      background-color: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    #question {
+      font-size: 1.2em;
+      margin-bottom: 20px;
+    }
+    #options button {
+      display: block;
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 10px 15px;
+      font-size: 1em;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background-color: #fafafa;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.2s;
+    }
+    #options button:hover:not(:disabled) {
+      background-color: #e0e0e0;
+    }
+    #options button:disabled {
+      cursor: default;
+    }
+    #progressBarContainer {
+      width: 100%;
+      background-color: #e0e0e0;
+      border-radius: 4px;
+      margin-bottom: 20px;
+      height: 10px;
+      overflow: hidden;
+    }
+    #progressBar {
+      height: 100%;
+      width: 0%;
+      background-color: #4caf50;
+      transition: width 0.3s;
+    }
+    #nextButton {
+      margin-top: 10px;
+      padding: 10px 20px;
+      font-size: 1em;
+      border: none;
+      background-color: #4a90e2;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    #nextButton:hover {
+      background-color: #3f78b3;
+    }
+    #result p {
+      background-color: #fafafa;
+      border-radius: 4px;
+      padding: 10px;
+      margin-bottom: 10px;
+      border-left: 5px solid #4a90e2;
+    }
+    #settings button, #settings select {
+      margin-right: 10px;
+      padding: 8px 12px;
+      font-size: 1em;
+    }
+    #settings button {
+      background-color: #4a90e2;
+      border: none;
+      color: white;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    #settings button:hover {
+      background-color: #3f78b3;
+    }
+    #exportButton[disabled] {
+      background-color: #ccc;
+      cursor: default;
+    }
+    a {
+      color: #4a90e2;
+    }
+  </style>
+</head>
+<body>
+  <h1>Freudian Mind Quiz</h1>
+  <!-- Settings panel for choosing number of questions and starting the quiz -->
+  <div id="settings">
+    <label for="questionCount">Number of questions:</label>
+    <select id="questionCount">
+      <option value="all">All</option>
+      <option value="10">10</option>
+      <option value="20">20</option>
+      <option value="30">30</option>
+    </select>
+    <button id="startButton">Start Quiz</button>
+    <button id="showTermsButton">Show Term List</button>
+    <button id="exportButton" disabled>Export Results</button>
+  </div>
+
+  <!-- Quiz interface -->
+  <div id="quiz" style="display: none;">
+    <div id="progressBarContainer"><div id="progressBar"></div></div>
+    <div id="question"></div>
+    <div id="options"></div>
+    <button id="nextButton">Next</button>
+  </div>
+
+  <!-- Results section -->
+  <div id="result" style="display: none;"></div>
+
+  <script>
+    // List of Freudian concepts and their definitions. Each term is paired with its correct definition.
+    const terms = [
+      {term: "conscious", definition: "the part of the mind that interacts with the outside world; it is the decisions we make and the actual thinking we do"},
+      {term: "preconscious", definition: "your ordinary memory; while things here are not in the conscious, they can be readily brought into the conscious"},
+      {term: "unconscious", definition: "the part of the mind that is not directly accessible to awareness; where urges, feelings, and ideas take root and influence our actions and conscious awareness"},
+      {term: "Id", definition: "irrational, instinctual, unconscious part of the mind; the primitive mind that contains all the basic needs and feelings (desire for power, sex, amusement, food); contains secret desires and darkest wishes prohibited by social convention"},
+      {term: "pleasure principle", definition: "the desire for instant gratification; \u201cI want it! I want it now!\u201d"},
+      {term: "Ego", definition: "rational, logical part of the psyche that floats throughout all three levels of the mind (conscious, preconscious, and unconscious); regulates the Id and comes to terms with the Superego; tries to make primitive desires of the Id a reality while upholding the expectations of the Superego"},
+      {term: "reality principle", definition: "the understanding that you cannot always get what you want, and that there must be compromise between primitive desires and social expectations"},
+      {term: "Superego", definition: "internal censor residing in the preconscious part of the mind; derived from societal expectations (values, morals, beliefs) that we internalize; our sense of what is right and wrong, or acceptable and unacceptable; last part of the psyche to develop"},
+      {term: "repression", definition: "the expunging from conscious (e.g. of unhappy psychological events)"},
+      {term: "defences", definition: "psychological mechanisms that assist in repression"},
+      {term: "selective perception", definition: "hearing or seeing only what one can handle"},
+      {term: "selective memory", definition: "modifying memories to suit one\u2019s perception of reality"},
+      {term: "denial", definition: "believing a problem doesn\u2019t exist"},
+      {term: "avoidance", definition: "staying away from problematic people or situations"},
+      {term: "displacement", definition: "taking one\u2019s negative emotions out on someone or something less threatening than that which hurt one"},
+      {term: "projection", definition: "ascribing one\u2019s issues onto someone else, and then blaming them for it"},
+      {term: "regression", definition: "returning to an earlier psychological state (e.g. childhood)"},
+      {term: "core issues", definition: "issues that define one\u2019s being in fundamental ways and are carried through life"},
+      {term: "fear of intimacy", definition: "feeling that emotional closeness will hurt one"},
+      {term: "fear of abandonment", definition: "unshakeable belief that friends and loved ones will leave one"},
+      {term: "fear of betrayal", definition: "feeling that loved ones can\u2019t be trusted"},
+      {term: "low self-esteem", definition: "belief that one is less worthy than other people"},
+      {term: "insecure or unstable sense of self", definition: "inability to sustain personal identity"},
+      {term: "Oedipus/Elektra complex", definition: "dysfunctional bond with parent of opposite sex; a desire for sexual involvement with the parent of the opposite sex and a sense of rivalry with the parent of the same sex"},
+      {term: "condensation", definition: "the omission of parts of the unconscious material and the combining of several elements into one"},
+      {term: "displacement (dream analysis)", definition: "the substitution for an unconscious object of desire by one that is acceptable to the conscious mind"},
+      {term: "symbolism", definition: "the representation of repressed, mainly sexual, objects of desire by nonsexual objects which resemble them or are associated with them"},
+      {term: "phallic symbolism", definition: "symbols that are representative of the male genitalia; can include rockets, towers, guns, sceptres, arrows, swords"},
+      {term: "yonic symbolism", definition: "symbols that are representative of the female genitalia; can include caves, rooms, cups, walled-in gardens, enclosures"},
+      {term: "latent content", definition: "unconscious wishes that are made acceptable in dreams or literature through distortion (e.g. condensation, displacement, symbolism)"}
+    ];
+
+    // Quiz state variables
+    let currentQuiz = [];
+    let currentQuestionIndex = 0;
+    let score = 0;
+    let answers = [];
+
+    /**
+     * Utility: randomize array order in-place using Durstenfeld shuffle algorithm.
+     * @param {any[]} array
+     */
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    /**
+     * Prepare the quiz based on selected question count. Generates question objects
+     * with randomized options for each term.
+     * @param {string|number} count Number of questions to include (or 'all').
+     */
+    function prepareQuiz(count) {
+      const pool = [...terms];
+      shuffle(pool);
+      let selected;
+      if (count !== 'all') {
+        const n = Math.min(parseInt(count, 10), pool.length);
+        selected = pool.slice(0, n);
+      } else {
+        selected = pool;
+      }
+      currentQuiz = selected.map(item => {
+        // Create three distractor definitions from other terms
+        const distractors = [];
+        const others = terms.filter(t => t.term !== item.term);
+        shuffle(others);
+        for (let i = 0; i < Math.min(3, others.length); i++) {
+          distractors.push(others[i].definition);
+        }
+        const options = [item.definition, ...distractors];
+        shuffle(options);
+        return {
+          term: item.term,
+          question: `What does "${item.term}" mean?`,
+          correct: item.definition,
+          options
+        };
+      });
+      currentQuestionIndex = 0;
+      score = 0;
+      answers = new Array(currentQuiz.length);
+    }
+
+    /**
+     * Render the current question and available options on the page.
+     */
+    function renderQuestion() {
+      const qObj = currentQuiz[currentQuestionIndex];
+      document.getElementById('question').textContent = qObj.question;
+      const optionsDiv = document.getElementById('options');
+      optionsDiv.innerHTML = '';
+      qObj.options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.textContent = opt;
+        btn.className = 'optionButton';
+        btn.onclick = () => selectAnswer(opt);
+        optionsDiv.appendChild(btn);
+      });
+      updateProgress();
+    }
+
+    /**
+     * Handle answer selection: record correctness and provide visual feedback.
+     * @param {string} selected The selected answer text.
+     */
+    function selectAnswer(selected) {
+      const qObj = currentQuiz[currentQuestionIndex];
+      const isCorrect = selected === qObj.correct;
+      answers[currentQuestionIndex] = {
+        term: qObj.term,
+        question: qObj.question,
+        selected,
+        correct: qObj.correct,
+        isCorrect
+      };
+      if (isCorrect) score++;
+      // Disable all option buttons and highlight correct/incorrect
+      const buttons = document.querySelectorAll('.optionButton');
+      buttons.forEach(btn => {
+        btn.disabled = true;
+        if (btn.textContent === qObj.correct) {
+          btn.style.backgroundColor = '#c8e6c9'; // greenish
+        } else if (btn.textContent === selected) {
+          btn.style.backgroundColor = '#ffcdd2'; // reddish
+        } else {
+          btn.style.backgroundColor = '#f0f0f0';
+        }
+      });
+    }
+
+    /**
+     * Update the progress bar based on the current question index.
+     */
+    function updateProgress() {
+      const progress = ((currentQuestionIndex) / currentQuiz.length) * 100;
+      document.getElementById('progressBar').style.width = progress + '%';
+    }
+
+    /**
+     * Advance to the next question or show results if at the end.
+     */
+    function nextQuestion() {
+      // If unanswered, record as incorrect with null answer
+      if (!answers[currentQuestionIndex]) {
+        const q = currentQuiz[currentQuestionIndex];
+        answers[currentQuestionIndex] = {
+          term: q.term,
+          question: q.question,
+          selected: null,
+          correct: q.correct,
+          isCorrect: false
+        };
+      }
+      if (currentQuestionIndex < currentQuiz.length - 1) {
+        currentQuestionIndex++;
+        renderQuestion();
+      } else {
+        showResults();
+      }
+    }
+
+    /**
+     * Display the result summary and allow export of results.
+     */
+    function showResults() {
+      document.getElementById('quiz').style.display = 'none';
+      document.getElementById('result').style.display = '';
+      const resDiv = document.getElementById('result');
+      resDiv.innerHTML = `<h2>You answered ${score} of ${currentQuiz.length} correctly.</h2>`;
+      answers.forEach((ans, idx) => {
+        const p = document.createElement('p');
+        p.innerHTML = `<strong>${idx + 1}. ${ans.term}</strong><br>` +
+          `Your answer: ${ans.selected === null ? '<em>(no answer)</em>' : ans.selected}<br>` +
+          `Correct answer: ${ans.correct}<br>` +
+          `${ans.isCorrect ? '✅ Correct' : '❌ Incorrect'}`;
+        resDiv.appendChild(p);
+      });
+      document.getElementById('exportButton').disabled = false;
+    }
+
+    // Event listeners
+    document.getElementById('startButton').addEventListener('click', () => {
+      const count = document.getElementById('questionCount').value;
+      prepareQuiz(count);
+      document.getElementById('settings').style.display = 'none';
+      document.getElementById('quiz').style.display = '';
+      document.getElementById('result').style.display = 'none';
+      renderQuestion();
+    });
+
+    document.getElementById('nextButton').addEventListener('click', () => {
+      nextQuestion();
+    });
+
+    document.getElementById('showTermsButton').addEventListener('click', () => {
+      // Display all term definitions in a new window for study purposes
+      let html = '<h2>Term List</h2>';
+      terms.forEach(item => {
+        html += `<strong>${item.term}</strong>: ${item.definition}<br>`;
+      });
+      const win = window.open('', '_blank');
+      win.document.write('<html><head><title>Term List</title></head><body>' + html + '</body></html>');
+      win.document.close();
+    });
+
+    document.getElementById('exportButton').addEventListener('click', () => {
+      // Create a JSON file from the answers array and trigger download
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(answers, null, 2));
+      const dlLink = document.createElement('a');
+      dlLink.setAttribute('href', dataStr);
+      dlLink.setAttribute('download', 'quiz-results.json');
+      document.body.appendChild(dlLink);
+      dlLink.click();
+      document.body.removeChild(dlLink);
+    });
+
+    // Keyboard shortcuts: 1-4 to choose an option, N/n for next
+    document.addEventListener('keydown', event => {
+      if (document.getElementById('quiz').style.display !== 'none') {
+        if (event.key >= '1' && event.key <= '4') {
+          const idx = parseInt(event.key, 10) - 1;
+          const buttons = document.querySelectorAll('.optionButton');
+          if (buttons[idx]) buttons[idx].click();
+        } else if (event.key.toLowerCase() === 'n') {
+          nextQuestion();
+        }
+      }
+    });
+  </script>
+</body>
+</html>
